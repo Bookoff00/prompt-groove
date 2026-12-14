@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:"
+  />
+  <title>Prompt Groove • Music Lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #101315;
+      color: #f3f4ec;
+      font: 15px/1.55 system-ui;
+      margin: 0 auto;
+      padding: 22px;
+      max-width: 1120px;
+    }
+    header,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    h1 {
+      letter-spacing: -1.5px;
+      margin: 0;
+      font-size: 27px;
+    }
+    i,
+    b,
+    output {
+      color: #c6f579;
+    }
+    small,
+    footer,
+    summary {
+      color: #aab8bc;
+    }
+    small,
+    b,
+    output {
+      font: 13px monospace;
+    }
+    section,
+    details {
+      padding: 18px;
+      background: #1a2023;
+      border: 1px solid #30393d;
+      border-radius: 16px;
+      margin: 15px 0;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 36% 1fr;
+      gap: 18px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: #c1cace;
+      margin: 9px 0;
+    }
+    input,
+    select,
+    textarea,
+    button,
+    .btn {
+      font: inherit;
+      color: inherit;
+      border-radius: 9px;
+      border: 1px solid #394348;
+      padding: 10px;
+      background: #111619;
+      max-width: 100%;
+      min-width: 0;
+    }
+    textarea,
+    input,
+    select {
+      width: 100%;
+      font-size: 16px;
+    }
+    textarea {
+      resize: vertical;
+      margin: 8px 0;
+      line-height: 1.5;
+    }
+    button,
+    .btn,
+    summary {
+      cursor: pointer;
+    }
+    button,
+    .btn {
+      background: #293236;
+      font-size: 14px;
+    }
+    button:hover,
+    .btn:hover {
+      border-color: #c6f579;
+    }
+    .primary {
+      color: #152017;
+      background: #c6f579;
+      font-weight: bold;
+    }
+    nav > * {
+      flex: 1;
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    canvas {
+      width: 100%;
+      height: 85px;
+      display: block;
+      margin: 12px 0;
+      background: #111619;
+      border-radius: 10px;
+    }
+    audio {
+      width: 100%;
+      height: 36px;
+    }
+    .bad {
+      color: #ff937e;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    #msg {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #d2ffa0;
+      color: #18221c;
+      border-radius: 10px;
+      padding: 10px;
+      pointer-events: none;
+    }
+    #msg:empty {
+      display: none;
+    }
+    footer {
+      font-size: 13px;
+      margin: 14px 0;
+    }
+    main > * {
+      min-width: 0;
+    }
+    h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+    @media (max-width: 740px) {
+      main {
+        display: block;
+      }
+      body {
+        padding: 12px;
+      }
+      section {
+        padding: 14px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+  <header>
+    <h1><i>≋</i> Prompt Groove</h1>
+    <small>LOCAL AUDIO LAB　/　0.1</small>
+  </header>
+  <main>
+    <div>
+      <section>
+        <div class="row">
+          <b>01　REFERENCE</b
+          ><label class="btn"
+            >音源を選択<input hidden type="file" id="file" accept="audio/*"
+          /></label>
+        </div>
+        <canvas width="720" height="160" id="wave" aria-label="波形"></canvas>
+        <audio controls hidden id="player"></audio>
+        <div hidden id="markers">
+          <div class="row">
+            <select aria-label="区間" id="part" style="width: 52%">
+              <option>Intro</option>
+              <option>Verse</option>
+              <option>Chorus</option>
+              <option>Bridge</option>
+              <option>Solo</option>
+              <option>Outro</option></select
+            ><button id="mark">＋ 現在位置</button>
+          </div>
+          <small>曲構成を記録 ・ タップで移動</small>
+          <div id="parts"></div>
+          <small>区間はTXTに含まれます。音源変更でリセット。</small>
+        </div>
+        <div id="analysis" aria-live="polite">音源なしでも作成できます</div>
+        <small>端末内で解析 ・ 推定値は耳で確認</small>
+        <pre id="timeline"></pre>
+        <button hidden id="apply">推定値を下の設定へ</button>
+      </section>
+      <section>
+        <b>02　DIRECTION</b>
+        <label>曲名<input id="song" value="Neon Orchard" /></label>
+        <label
+          >ジャンル<input id="genre" value="Progressive jazz fusion"
+        /></label>
+        <div class="pair">
+          <label
+            >BPM<input
+              type="number"
+              min="20"
+              max="400"
+              id="tempo"
+              value="160" /></label
+          ><label>Key<input id="tonic" value="B♭ minor" /></label>
+        </div>
+        <label>主役の楽器<input id="lead" value="Electric guitar" /></label>
+        <label>応答する楽器<input id="reply" value="FM synth" /></label>
+        <label
+          >演奏の関係<select id="relation">
+            <option>掛け合い</option>
+            <option>後半で主役交代</option>
+            <option>ユニゾンから分岐</option>
+          </select></label
+        >
+        <label
+          >歌唱<select id="voice">
+            <option>Instrumental</option>
+            <option>Female vocal</option>
+            <option>Male vocal</option>
+            <option>Duet</option>
+          </select></label
+        >
+        <label
+          >コード進行（任意）<input
+            id="progression"
+            placeholder="B♭m9 – G♭maj7 – A♭7"
+        /></label>
+        <button class="primary" id="build">3つの欄を生成 →</button>
+      </section>
+    </div>
+    <div>
+      <section>
+        <div class="row">
+          <b>03　PROMPT EDITOR</b><button id="export">TXT 書き出し ↓</button>
+        </div>
+        <div id="boxes"></div>
+        <small
+          >文字数の目安は Unicode
+          コードポイント単位。超過しても切り捨てません。</small
+        >
+      </section>
+      <section>
+        <div class="row">
+          <b>04　VERSIONS</b><button id="save">＋ 現在の版を保存</button>
+        </div>
+        <label>保存した版<select id="historyList"></select></label>
+        <nav>
+          <button id="restore">復元</button
+          ><button id="compare">現行と比較</button
+          ><button id="remove">削除</button>
+        </nav>
+        <pre id="diff"></pre>
+        <small>このブラウザ内に保存。音源は保存されません。</small>
+      </section>
+    </div>
+  </main>
+  <footer>
+    Prompt Groove　/　音源・歌詞の外部送信なし　·　Independent tool,
+    unaffiliated with Suno or OpenAI.
+  </footer>
+  <div id="msg" role="status"></div>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const names = ["My Taste", "Style", "Lyrics / Meta"],
+      limits = [2000, 1000, 5000];
+    let timer;
+    function tell(s) {
+      $("msg").textContent = s;
+      clearTimeout(timer);
+      timer = setTimeout(() => ($("msg").textContent = ""), 2800);
+    }
+    const editors = names.map((name, i) => {
+      const block = document.createElement("div");
+      block.innerHTML =
+        '<div class="row"><h3>' +
+        name +
+        '</h3><output></output><button>コピー</button></div><textarea rows="' +
+        [4, 4, 9][i] +
+        '" aria-label="' +
+        name +
+        '"></textarea>';
+      $("boxes").append(block);
+      const field = block.querySelector("textarea"),
+        out = block.querySelector("output");
+      field.oninput = () => {
+        const n = Array.from(field.value).length;
+        out.textContent = n + " / " + limits[i];
+        out.classList.toggle("bad", n > limits[i]);
+      };
+      block.querySelector("button").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(field.value);
+          tell("コピーしました");
+        } catch {
+          field.select();
+          tell("選択した文章をコピーしてください");
+        }
+      };
+      return field;
+    });
+    const controls =
+      "song genre tempo tonic lead reply relation voice progression"
+        .split(" ")
+        .map($);
+    function snapshot() {
+      return controls.concat(editors).map((e) => e.value);
+    }
+    function refresh() {
+      editors.forEach((e) => e.oninput());
+      $("diff").textContent = "";
+    }
+    function build() {
+      const [song, genre, bpm, key, a, b, mode, v, c] = snapshot().map((x) =>
+        x.trim(),
+      );
+      if (!genre || !bpm || !key || !a || !b || !$("tempo").checkValidity())
+        return tell("ジャンル、BPM（20〜400）、キー、楽器を確認");
+      const move = [
+        a +
+          " leaves a two-beat gap. " +
+          b +
+          " answers using the last three notes.",
+        b +
+          " takes the melody after the first refrain. " +
+          a +
+          " moves to offbeat chords.",
+        a + " and " + b + " begin in unison, then split into contrary motion.",
+      ][$("relation").selectedIndex];
+      const inst = v === "Instrumental";
+      editors[0].value =
+        "Keep the opening motif recognizable when the harmony changes. " +
+        move +
+        " Let the rhythm section breathe between phrases. Save the busiest fill for the final return.";
+      editors[1].value = [
+        genre,
+        bpm + " BPM",
+        key,
+        v,
+        a + " + " + b,
+        move,
+        inst
+          ? "Dynamic instrumental contrast."
+          : "Bring the voice in by bar 3. Keep fills between vocal lines.",
+      ]
+        .join(", ")
+        .replace("., ", ". ");
+      editors[2].value = [
+        inst ? "[NO VOCALS]" : "[" + v + " | enter by bar 3]",
+        "[Key: " + key + " | Tempo: " + bpm + " BPM]",
+        c ? "[Chords: " + c + "]" : "",
+        "[Intro | 2 bars | " + a + " states a short hook]",
+        inst
+          ? "[A | " + move + "]"
+          : "[Verse | Voice up front, " + b + " answers only after each line]",
+        "[B | " +
+          (inst
+            ? "Thin out to bass and drums, then rebuild."
+            : move + " Leave room for the singer.") +
+          "]",
+        "[Return | Opening hook in octaves over a new bass line]",
+        "[Outro | End on the first two notes of the hook]",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      refresh();
+    }
+    $("build").onclick = () => {
+      if (
+        confirm(
+          "編集欄を再生成します。手入力した歌詞も置き換わります。続けますか？",
+        )
+      )
+        build();
+    };
+    build();
+    const keyStore = "pg.history.1",
+      list = $("historyList");
+    let versions = [];
+    try {
+      versions = JSON.parse(localStorage.getItem(keyStore) || "[]");
+    } catch {
+      tell("履歴の読み込み不可");
+    }
+    function display() {
+      list.replaceChildren(...versions.map((v, i) => new Option(v.title, i)));
+      if (!versions.length) list.add(new Option("保存した版はありません", ""));
+      for (const id of ["restore", "compare", "remove"])
+        $(id).disabled = !versions.length;
+      $("diff").textContent = "";
+    }
+    function persist(next) {
+      try {
+        localStorage.setItem(keyStore, JSON.stringify(next));
+        versions = next;
+        display();
+        tell("履歴を更新しました");
+      } catch {
+        tell("保存できません。TXTへ書き出してください");
+      }
+    }
+    display();
+    $("save").onclick = () =>
+      persist([
+        {
+          title: $("song").value + " · " + new Date().toLocaleString(),
+          data: snapshot(),
+        },
+        ...versions,
+      ]);
+    $("restore").onclick = () => {
+      if (confirm("現在の入力内容を置き換えますか？")) {
+        controls
+          .concat(editors)
+          .forEach((e, i) => (e.value = versions[list.value].data[i]));
+        refresh();
+      }
+    };
+    $("remove").onclick = () => {
+      if (confirm("選択した版を削除しますか？"))
+        persist(versions.filter((_, i) => i !== +list.value));
+    };
+    $("compare").onclick = () => {
+      const old = versions[list.value].data;
+      $("diff").textContent =
+        snapshot()
+          .map((s, i) =>
+            s === old[i]
+              ? ""
+              : (controls[i]?.id || names[i - controls.length]) +
+                "\n− " +
+                old[i] +
+                "\n＋ " +
+                s +
+                "\n",
+          )
+          .filter(Boolean)
+          .join("\n") || "変更なし";
+    };
+    $("export").onclick = () => {
+      const link = document.createElement("a");
+      link.download = ($("song").value || "prompt") + ".txt";
+      link.href = URL.createObjectURL(
+        new Blob(
+          [
+            $("song").value +
+              "\n\n" +
+              names.map((n, i) => n + "\n" + editors[i].value).join("\n\n") +
+              (marks.length
+                ? "\n\nSections\n" + marks.map(stamp).join("\n")
+                : ""),
+          ],
+          { type: "text/plain;charset=utf-8" },
+        ),
+      );
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    };
+    // Positive energy changes sampled at 200 Hz. Compare pulse intervals.
+    function tempo(x, sr) {
+      const env = [];
+      let prev = 0;
+      for (let i = 0; i + sr / 200 < x.length; i += sr / 200) {
+        let sum = 0;
+        for (let j = i; j < i + sr / 200; j++) sum += x[j] * x[j];
+        const rms = Math.sqrt(sum);
+        env.push(Math.max(0, rms - prev));
+        prev = rms;
+      }
+      for (let i = env.length - 1; i >= 2; i--)
+        env[i] += 0.65 * env[i - 1] + 0.3 * env[i - 2];
+      let best = 0,
+        bpm = null;
+      const scores = [];
+      for (let lag = 60; lag <= 200; lag++) {
+        let score = 0,
+          p = 0,
+          q = 0;
+        for (let i = lag; i < env.length; i++) {
+          score += env[i] * env[i - lag];
+          p += env[i] ** 2;
+          q += env[i - lag] ** 2;
+        }
+        score /= Math.sqrt(p * q) || 1;
+        scores.push([lag, score]);
+        if (score > best + 0.015) {
+          best = score;
+          bpm = Math.round(12000 / lag);
+        }
+      }
+      if (best < 0.14) return null;
+      const candidate = scores.find(
+        ([lag, s]) =>
+          s >= best * 0.78 &&
+          s >= (scores[lag - 61]?.[1] || 0) &&
+          s >= (scores[lag - 59]?.[1] || 0),
+      );
+      return candidate ? Math.round(12000 / candidate[0]) : bpm;
+    }
+    const notes = "C C# D Eb E F F# G Ab A Bb B".split(" ");
+    function fit(chroma, models) {
+      const norm = Math.hypot(...chroma);
+      let best = 0,
+        name = "";
+      for (const [suffix, weights] of models)
+        for (let root = 0; root < 12; root++) {
+          const score =
+            weights.reduce(
+              (sum, w, i) => sum + w * chroma[(root + i) % 12],
+              0,
+            ) / (norm * Math.hypot(...weights) || 1);
+          if (score > best) {
+            best = score;
+            name = notes[root] + suffix;
+          }
+        }
+      return best > 0.62 ? name : null;
+    }
+    // Hann-windowed Goertzel estimates at equal-tempered semitone centers.
+    function harmony(x, sr) {
+      const total = Array(12).fill(0),
+        timeline = [],
+        n = sr / 2;
+      const win = Float64Array.from(
+        { length: n },
+        (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n),
+      );
+      const coeff = Array.from(
+        { length: 60 },
+        (_, i) => 2 * Math.cos((2 * Math.PI * 65.4064 * 2 ** (i / 12)) / sr),
+      );
+      for (let start = 0; start + n <= x.length; start += 2 * sr) {
+        const local = Array(12).fill(0);
+        for (
+          let offset = start;
+          offset + n <= Math.min(start + 2 * sr, x.length);
+          offset += n
+        ) {
+          for (let k = 0; k < 60; k++) {
+            let u = 0,
+              v = 0;
+            for (let j = 0; j < n; j++) {
+              const next = x[offset + j] * win[j] + coeff[k] * u - v;
+              v = u;
+              u = next;
+            }
+            local[k % 12] += Math.sqrt(
+              Math.max(0, u * u + v * v - coeff[k] * u * v),
+            );
+          }
+        }
+        local.forEach((val, i) => (total[i] += val));
+        timeline.push(
+          fit(local, [
+            ["", [1, 0, 0, 0, 1, 0, 0, 1]],
+            ["m", [1, 0, 0, 1, 0, 0, 0, 1]],
+          ]) || "—",
+        );
+      }
+      const key = fit(total, [
+        [" major", [6, 2, 3, 2, 5, 4, 2, 5, 2, 3, 2, 3]],
+        [" minor", [6, 2, 3, 5, 2, 4, 2, 5, 4, 2, 3, 3]],
+      ]);
+      return { key, timeline };
+    }
+    function draw(x) {
+      const ctx = $("wave").getContext("2d");
+      ctx.clearRect(0, 0, 720, 160);
+      for (let i = 0; i < 180; i++) {
+        let peak = 0;
+        if (x)
+          for (
+            let j = Math.floor((i * x.length) / 180);
+            j < ((i + 1) * x.length) / 180;
+            j++
+          )
+            peak = Math.max(peak, Math.abs(x[j]));
+        else
+          peak =
+            0.12 +
+            0.64 *
+              Math.abs(
+                Math.sin(i * 0.12) * Math.cos(i * 0.031) * Math.sin(i * 1.6),
+              );
+        ctx.fillStyle = i % 16 < 4 ? "#c6f579" : "#79b5b3";
+        const h = Math.max(1, peak * 76);
+        ctx.fillRect(i * 4, 80 - h, 2, 2 * h);
+      }
+    }
+    draw();
+    let url,
+      result,
+      marks = [];
+    function stamp(m) {
+      return (
+        String(Math.floor(m.time / 60)).padStart(2, "0") +
+        ":" +
+        String(Math.floor(m.time % 60)).padStart(2, "0") +
+        " " +
+        m.name
+      );
+    }
+    function renderMarks() {
+      $("parts").replaceChildren();
+      for (const m of marks) {
+        const row = document.createElement("div"),
+          jump = document.createElement("button"),
+          del = document.createElement("button");
+        row.className = "row";
+        jump.textContent = stamp(m);
+        jump.onclick = () => ($("player").currentTime = m.time);
+        del.textContent = "削除";
+        del.onclick = () => {
+          marks = marks.filter((a) => a !== m);
+          renderMarks();
+        };
+        row.append(jump, del);
+        $("parts").append(row);
+      }
+    }
+    $("mark").onclick = () => {
+      marks.push({ time: $("player").currentTime, name: $("part").value });
+      marks.sort((a, b) => a.time - b.time);
+      renderMarks();
+    };
+    $("file").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (marks.length && !confirm("区間記録を消して音源を変更しますか？")) {
+        e.target.value = "";
+        return;
+      }
+      marks = [];
+      renderMarks();
+      $("markers").hidden = true;
+      $("apply").hidden = true;
+      $("timeline").textContent = "";
+      $("player").hidden = true;
+      $("player").pause();
+      draw();
+      if (url) URL.revokeObjectURL(url);
+      if (f.size > 35 * 1024 * 1024) {
+        $("analysis").textContent = "35 MB 以下の短い音源を選んでください";
+        return;
+      }
+      $("analysis").textContent = "解析中…";
+      e.target.disabled = true;
+      try {
+        const sr = 12000,
+          ctx = new OfflineAudioContext(1, 1, sr);
+        const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+        if (buf.duration < 4) throw Error();
+        const x = buf.getChannelData(0).subarray(0, 60 * sr);
+        draw(x);
+        result = { bpm: tempo(x, sr), ...harmony(x, sr) };
+        $("analysis").textContent =
+          "推定 " + (result.bpm || "—") + " BPM · " + (result.key || "—");
+        $("timeline").textContent =
+          "先頭 " +
+          Math.round(x.length / sr) +
+          "秒 ・ 2秒ごとの三和音候補\n" +
+          result.timeline.join("  ");
+        $("player").src = url = URL.createObjectURL(f);
+        $("player").hidden = false;
+        $("markers").hidden = false;
+        $("apply").hidden = !(result.key || result.bpm);
+      } catch {
+        $("analysis").textContent =
+          "解析不可。4秒以上の WAV / MP3 を試してください";
+      } finally {
+        e.target.disabled = false;
+        e.target.value = "";
+      }
+    };
+    $("apply").onclick = () => {
+      if (result.bpm) $("tempo").value = result.bpm;
+      if (result.key) $("tonic").value = result.key;
+      tell("設定に反映。生成ボタンで文章を更新できます");
+    };
+  </script>
+</html>
